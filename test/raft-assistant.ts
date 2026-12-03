@@ -20,7 +20,7 @@ const INBOX = "assistant_owner_inbox";
 const MESSAGES = "assistant_owner_messages";
 const ACTIVITY = "assistant_owner_activity";
 // With the assistant's own two tools (test/raft-assistant-mode.ts), offered exactly where the reads are.
-const ASSISTANT = [INBOX, MESSAGES, ACTIVITY, "assistant_notify_owner", "assistant_preferences", "assistant_send_as_owner", "assistant_forward_as_owner", "assistant_search_forward_targets", "assistant_reminder", "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner", "note_decision"];
+const ASSISTANT = [INBOX, MESSAGES, ACTIVITY, "assistant_notify_owner", "assistant_preferences", "assistant_send_as_owner", "assistant_forward_as_owner", "assistant_search_forward_targets", "assistant_reminder", "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner", "assistant_card_operations", "assistant_prepare_card", "note_decision"];
 // A UUID, as Raft sends it (the SDK's contract takes any text since 0.13.1; 0.13.0 required a UUID).
 const OWNER = { userId: "7a0e1b2c-3d4e-4f50-8a61-72839405a6b7", name: "Ada" };
 const CH = "c0ffee00-0000-4000-8000-000000000001";
@@ -822,7 +822,11 @@ await check("owner messages: sourceTasks loaded with a task, loaded with none, u
   // Through the SDK the same: its contract keeps both fields.
   const { plugin } = realWire(() => json(200, messagesAnswer({ messages: [envelope(7, "first", { source_tasks: [task] })], sourceTasks: "unavailable" })));
   const sdk = String(await plugin.invoke(MESSAGES, { channelId: CH }, ctx(ASSISTANT).ctx)).split("\n");
-  must(sdk[1]!.endsWith(`[source_tasks: ${JSON.stringify([task])}]`) && /Task lookup unavailable/.test(sdk.at(-2)!) && sdk.at(-1)!.endsWith(" sourceTasks=unavailable"), `through the SDK: ${sdk.join(" | ")}`);
+  // The SDK's contract rebuilds each task, so its keys may come in another order: compared as values.
+  const viaSdk = /\[source_tasks: (.*)\]$/.exec(sdk[1]!)?.[1];
+  const byKey = (v: unknown): unknown => Array.isArray(v) ? v.map(byKey)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, byKey((v as Record<string, unknown>)[k])])) : v;
+  must(viaSdk !== undefined && JSON.stringify(byKey(JSON.parse(viaSdk))) === JSON.stringify(byKey([task])) && /Task lookup unavailable/.test(sdk.at(-2)!) && sdk.at(-1)!.endsWith(" sourceTasks=unavailable"), `through the SDK: ${sdk.join(" | ")}`);
 });
 
 // ---- whoami ------------------------------------------------------------------------------------------------------------

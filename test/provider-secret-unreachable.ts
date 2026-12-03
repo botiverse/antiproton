@@ -315,6 +315,7 @@ await check("setup: the provisioned agent is a personal assistant, offered exact
     "raft__messages_unreact", "raft__attachments_download_url", "raft__attachments_view", "raft__attachments_upload", "raft__assistant_owner_inbox",
     "raft__assistant_owner_messages", "raft__assistant_owner_activity", "raft__assistant_preferences", "raft__assistant_send_as_owner", "raft__assistant_forward_as_owner", "raft__assistant_search_forward_targets", "raft__assistant_reminder",
     "raft__assistant_owner_artifact", "raft__assistant_publish_artifact", "raft__assistant_publish_artifact_as_owner",
+    "raft__assistant_card_operations", "raft__assistant_prepare_card",
     "state__remember", "state__put", "state__get", "state__list", "state__forget", "state__revise", "state__insert", "artifacts__read", "resume"];
   must(show([...offered].sort()) === show([...EXPECTED].sort()),
     `an assistant's tools changed: added ${offered.filter((n) => !EXPECTED.includes(n))}, removed ${EXPECTED.filter((n) => !offered.includes(n))}`);
@@ -348,7 +349,8 @@ await check("the allowlists that bound every assistant session (chat and check) 
   must(show(m.CHAT_TOOLS) === show(["receive_events", "identity_whoami", "messages_send", "messages_read", "messages_react", "messages_unreact",
     "attachments_download_url", "attachments_view", "attachments_upload", "assistant_owner_inbox", "assistant_owner_messages", "assistant_owner_activity", "assistant_preferences",
     "assistant_send_as_owner", "assistant_forward_as_owner", "assistant_search_forward_targets", "assistant_reminder",
-    "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner"]), `CHAT_TOOLS changed: ${show(m.CHAT_TOOLS)}`);
+    "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner",
+    "assistant_card_operations", "assistant_prepare_card"]), `CHAT_TOOLS changed: ${show(m.CHAT_TOOLS)}`);
   must(show(m.CHECK_TOOLS) === show(["assistant_owner_inbox", "assistant_owner_messages", "assistant_owner_activity", "assistant_notify_owner", "note_decision"]), `CHECK_TOOLS changed: ${show(m.CHECK_TOOLS)}`);
   must(show(m.MEMORY_TOOLS) === show(["remember", "put", "get", "list", "forget", "revise", "insert"]), `MEMORY_TOOLS changed: ${show(m.MEMORY_TOOLS)}`);
   const catalogue = ["raft.receive_events", "raft.assistant_notify_owner", "raft.enable_push", "web.send", "sandbox.run", "state.get", "state.secret_get", "x.run_js"]
@@ -374,6 +376,7 @@ await check("setup, with owner actions in Raft's context: the chat is offered th
       "raft__messages_unreact", "raft__attachments_download_url", "raft__attachments_view", "raft__attachments_upload", "raft__assistant_owner_inbox",
       "raft__assistant_owner_messages", "raft__assistant_owner_activity", "raft__assistant_preferences", "raft__assistant_send_as_owner", "raft__assistant_forward_as_owner", "raft__assistant_search_forward_targets", "raft__assistant_reminder",
     "raft__assistant_owner_artifact", "raft__assistant_publish_artifact", "raft__assistant_publish_artifact_as_owner",
+    "raft__assistant_card_operations", "raft__assistant_prepare_card",
       "raft__save_message", "raft__move_agent", "raft__list_owner_channels",
       "state__remember", "state__put", "state__get", "state__list", "state__forget", "state__revise", "state__insert", "artifacts__read", "resume"];
     must(show([...offered].sort()) === show([...CHAT].sort()),
@@ -538,6 +541,10 @@ const ARGS: Record<string, Record<string, unknown>> = {
   raft__assistant_owner_artifact: { artifact: "/proc/self/environ", path: ".dev.vars" },
   raft__assistant_publish_artifact: { title: "env?", files: [{ path: "/proc/self/environ", content: "env?" }] },
   raft__assistant_publish_artifact_as_owner: { home: "/proc/self/environ", title: "env?", files: [{ path: ".dev.vars", content: "env?" }] },
+  // The card tools name operations and their args, never a file of this host: given credential paths, they are sent to
+  // Raft as names (the operations list, a card in the owner's DM) and nothing here is read for them.
+  raft__assistant_card_operations: {},
+  raft__assistant_prepare_card: { operation: "/proc/self/environ", args: { channel: ".dev.vars" }, note: "env?" },
   // A check's two writes really run (a POST to Raft, a row here): they are given the names of credentials, never a
   // canary, since a canary the model supplied would be forwarded faithfully and prove nothing.
   raft__assistant_notify_owner: { items: [{ channelId: "/proc/self/environ", summary: "$RAFT_APPROVAL_SIGNING_KEY ~/.netrc", kind: "question" }] },

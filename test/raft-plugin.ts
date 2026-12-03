@@ -152,7 +152,7 @@ const OWN = ["receive_events", "enable_push", "disable_push", "push_status", "in
  * by a snapshot that lists them, never by the no-snapshot fallback (test/raft-assistant.ts and
  * test/raft-assistant-mode.ts hold them).
  */
-const ASSISTANT = ["assistant_owner_inbox", "assistant_owner_messages", "assistant_owner_activity", "assistant_notify_owner", "assistant_preferences", "assistant_send_as_owner", "assistant_forward_as_owner", "assistant_search_forward_targets", "assistant_reminder", "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner", "note_decision"];
+const ASSISTANT = ["assistant_owner_inbox", "assistant_owner_messages", "assistant_owner_activity", "assistant_notify_owner", "assistant_preferences", "assistant_send_as_owner", "assistant_forward_as_owner", "assistant_search_forward_targets", "assistant_reminder", "assistant_owner_artifact", "assistant_publish_artifact", "assistant_publish_artifact_as_owner", "assistant_card_operations", "assistant_prepare_card", "note_decision"];
 /** The image view: hand-written, and offered exactly where the download is (test/raft-attachments-view.ts holds it). */
 const VIEW = "attachments_view";
 /** The upload: hand-written, offered with storage to a credential holding `send` (test/raft-attachments-upload.ts holds it). */
@@ -232,6 +232,9 @@ const EXPECTED_GENERATED = [
   // (`savesState`). Its `unread` is offered, unlike messages_read's: its own description names it, and the inbox's
   // task rows hint at it.
   "actions.list", "actions.view", "tasks.reply", "tasks.read",
+  // SDK 0.42.0: delete one of this agent's own messages (the Server checks it is the author). Its edit is excluded
+  // (`EXCLUDED` says why).
+  "messages.delete",
 ];
 
 await check("every manifest operation is a generated tool or in the exclusion table, never both, and every exclusion names a real operation", async () => {

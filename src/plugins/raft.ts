@@ -33,6 +33,7 @@ import {
   FORWARD_AS_OWNER_TOOL, SEARCH_FORWARD_TARGETS_TOOL, forwardAsOwner, searchForwardTargets, noteReadInTurn, type ForwardAnswer, type ForwardBody, type TurnRead,
   OWNER_ARTIFACT_TOOL, PUBLISH_ARTIFACT_TOOL, ownerArtifact, publishArtifact, type OwnerArtifactQuery, type PublishArtifactBody,
   PUBLISH_ARTIFACT_AS_OWNER_TOOL, publishArtifactAsOwner, type PublishArtifactAsOwnerBody,
+  CARD_OPERATIONS_TOOL, PREPARE_CARD_TOOL, cardOperations, prepareCard,
 } from "./raft-assistant.ts";
 import type { RaftCheck, RefusedCheck } from "./raft-assistant-check.ts";
 import { clearIntegrationSessions, INTEGRATION_SESSIONS_STORE, REMINDER_TOOL, reminderTool } from "./raft-assistant-reminder.ts";
@@ -862,6 +863,9 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   "inbox.drain": "pulls until the inbox is empty and hands it all over in one result, with no bound; receive_events pages the same inbox",
   "inbox.commit": "receive_events commits only the messages it showed, which its next pull acknowledges; a separate commit could acknowledge a batch before the model has read it",
   "inbox.read": "reads one inbox item and the Server consumes what it returns (never retried); receive_events reads the same inbox, so a second reader would consume items its pull and summary never showed",
+  // SDK 0.42.0. Keyed by its own requestId, not idempotencyKey, which is the only key this mount's tools describe and
+  // carry across a held call (`IDEMPOTENCY`, `KEY_LIFETIME_MS`); offered once that key is handled here too.
+  "messages.edit": "keyed by requestId, which this mount's key handling does not carry yet, so a retried edit could not be told from a new one",
 };
 
 /**
@@ -3796,6 +3800,10 @@ export function createRaftPlugin(deps: {
         if (!ctx.offered?.includes(name)) throw ownerRefusal(`${name} is not offered on this mount: its Raft account is not a personal assistant`);
         return name === OWNER_ARTIFACT_TOOL ? ownerArtifact(args, ctx, { read: ownerArtifactRaft }) : publishArtifact(args, ctx, { publish: publishArtifactRaft });
       }
+      if (name === CARD_OPERATIONS_TOOL || name === PREPARE_CARD_TOOL) {
+        if (!ctx.offered?.includes(name)) throw ownerRefusal(`${name} is not offered on this mount: its Raft account is not a personal assistant`);
+        return name === CARD_OPERATIONS_TOOL ? cardOperations(args, ctx, { operations: cardOperationsRaft }) : prepareCard(args, ctx, { prepare: prepareCardRaft });
+      }
       if (name === PUBLISH_ARTIFACT_AS_OWNER_TOOL) {
         if (!ctx.offered?.includes(name)) throw ownerRefusal(`${name} is not offered on this mount: its Raft account is not a personal assistant`);
         return publishArtifactAsOwner(args, ctx, { publishAsOwner: publishArtifactAsOwnerRaft });
@@ -4228,6 +4236,26 @@ export async function publishArtifactAsOwnerRaft(ctx: PluginContext, body: Publi
   try { out = await raftFor(ctx, { state: false }).routes.assistant.publishArtifactAsOwner({ body }); }
   catch { return { ok: false, status: null, code: null, error: null }; }
   return forwardAnswer(out, PUBLISH_ARTIFACT_AS_OWNER_TOOL);
+}
+
+/**
+ * Raft's request-card routes for a personal assistant (SDK 0.42.0 `routes.actions.operations` / `routes.actions.prepare`,
+ * `GET /prepare-action/operations`, `POST /prepare-action`), as the publish's: the mount's own client, no saved state,
+ * one request, a throw from the SDK no answer. The prepare is sent once with no key, so a card is never posted twice
+ * by a retry here.
+ */
+export async function cardOperationsRaft(ctx: PluginContext): Promise<ForwardAnswer> {
+  let out: RouteAnswer;
+  try { out = await raftFor(ctx, { state: false }).routes.actions.operations({}); }
+  catch { return { ok: false, status: null, code: null, error: null }; }
+  return forwardAnswer(out, CARD_OPERATIONS_TOOL);
+}
+export async function prepareCardRaft(ctx: PluginContext, body: { target: string; action: Record<string, unknown> }): Promise<ForwardAnswer> {
+  let out: RouteAnswer;
+  // The contract types the action as Raft's card union; the plan and the single card are both members of it.
+  try { out = await raftFor(ctx, { state: false }).routes.actions.prepare({ body: body as never }); }
+  catch { return { ok: false, status: null, code: null, error: null }; }
+  return forwardAnswer(out, PREPARE_CARD_TOOL);
 }
 
 /**

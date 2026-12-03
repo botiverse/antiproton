@@ -1261,6 +1261,19 @@ receipt) and a refusal do not. Each call writes a
 `raft.assistant_publish_artifact_as_owner` log line and trace row (not forwarded): the publish's, plus the home's form
 (`home_kind`) and the home id Raft answered, never the home as named.
 
+Request cards for the owner (RFC 085 `request:prepare`, SDK 0.42.0): `assistant_card_operations` reads Raft's list of
+what can be asked (`GET /prepare-action/operations`: each operation's args, what the card shows, an example; empty with
+`enabled: false` where the server has request cards off), and `assistant_prepare_card` posts one card (`operation` and
+`args`) or a plan card (`steps`, 2 to 8 operations confirmed once and run in order, stopping at the first refused), with
+an optional `note` (`POST /prepare-action`). Code sets where and for whom: the card goes in the owner's DM (`dmOf`) and is
+for the owner (their user id as `to`); the tool's schema has neither, and a `target` or `to` from the model is refused.
+Nothing runs until the owner confirms it on the card, as themselves; the result comes back as a reply in the card's
+thread. Raft holds the same line on its side (an assistant may prepare only this type, only in its owner's DM, only for
+its owner). Both are the chat's alone (`CHAT_TOOLS`, never `CHECK_TOOLS`; a call from a check or a program is refused
+before anything is sent), the prepare is sent once with no key, and no answer or a 5xx is `uncertain` ("read your DM
+before preparing it again"). Their `raft.assistant_card` log line and trace row (not forwarded) carry the tool, the
+result, counts, Raft's status and code and the card's message id, never an arg, the note or the summary.
+
 An assistant's one Raft app is the Reminder app (Raft offers an assistant no other, slock#10764), used
 through `assistant_reminder`, offered in the chat only (`src/plugins/raft-assistant-reminder.ts`) and
 built on the Raft SDK's `raft.integrations` (SDK 0.29). It takes an `action` and its `params`, nothing
